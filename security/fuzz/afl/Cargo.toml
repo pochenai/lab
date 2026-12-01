@@ -1,0 +1,15 @@
+[package]
+name = "my-project-afl"
+version = "0.1.0"
+publish = false
+edition = "2024"
+
+[dependencies]
+afl = "=0.19.0"
+
+[[bin]]
+name = "fuzz_target_1"
+path = "fuzz_targets/fuzz_target_1.rs"
+test = false
+doc = false
+bench = false
