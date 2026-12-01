@@ -9,6 +9,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+flate2 = "1"
 
 [dependencies.my_project]
 path = ".."
@@ -16,6 +17,14 @@ path = ".."
 [[bin]]
 name = "fuzz_target_1"
 path = "fuzz_targets/fuzz_target_1.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "decompress"
+path = "fuzz_targets/decompress.rs"
 test = false
 doc = false
 bench = false
