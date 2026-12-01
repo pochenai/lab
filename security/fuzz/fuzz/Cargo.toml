@@ -10,6 +10,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 flate2 = "1"
+arbitrary = { version = "=1.4.2", features = ["derive"] }
 
 [dependencies.my_project]
 path = ".."
@@ -24,7 +25,21 @@ bench = false
 
 [[bin]]
 name = "decompress"
-path = "fuzz_targets/decompress.rs"
+path = "fuzz_targets/decompress_mutator.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "invariant"
+path = "fuzz_targets/invariant.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "diff"
+path = "fuzz_targets/diff.rs"
 test = false
 doc = false
 bench = false
