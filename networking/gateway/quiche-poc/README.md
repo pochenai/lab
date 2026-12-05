@@ -1,9 +1,16 @@
 # quiche-poc：PQC mTLS 与 HTTPS 解密转发
 
-```text
-client ── QUIC / HTTP/3 CONNECT ── gateway ── PQC HTTPS ── service
-          └── 内层 PQC HTTPS ─────┘
+```mermaid
+flowchart LR
+    C["client<br/>验证网关身份<br/>发起内层业务 HTTPS"]
+    G["gateway<br/>验证客户端身份、校验目标<br/>终止内层 TLS，读取 HTTP<br/>新建出站连接转发"]
+    S["service<br/>验证 gateway 身份<br/>处理 HTTP，返回 hello"]
+    C <-->|"① 外层 PQC mTLS<br/>QUIC / HTTP/3 CONNECT / UDP"| G
+    C -.->|"② 内层业务 PQC TLS<br/>封装于①的 CONNECT body"| G
+    G <-->|"③ 独立 PQC mTLS HTTPS<br/>TCP"| S
 ```
+
+①是 client 与 gateway 的外层 PQC mTLS 隧道；②是封装在 CONNECT body 内、同样终止于 gateway 的业务 PQC TLS；③是网关解密 HTTP 后新建的后端 PQC mTLS 连接。三条会话都使用 `X25519MLKEM768` 密钥交换与双向 `mldsa44` 身份认证。客户端源 IP 绑定仍待实现。
 
 固定使用 `quiche 0.30.1 + boring 5.6.1`，版本已由 Cargo.lock 锁定。三个角色运行在同一进程的线程中。
 
