@@ -23,16 +23,25 @@ PoC 只处理固定目标和带 Content-Length 的 HTTP/1.1 测试请求。地�
 
 ```mermaid
 flowchart LR
-    C["client<br/>10.200.0.11"]
-    G["gateway<br/>PQC mTLS 后接收 IP 包<br/>按目的 IP 分流"]
-    L3["L3：10.10.1.20<br/>TUN → 内核 IP 转发<br/>不终止内部 TCP/TLS"]
-    L7["L7：10.10.1.21<br/>终止 TCP/TLS<br/>读取 URL/Header/正文"]
-    S["service<br/>独立网络空间<br/>Linux TCP + PQC mTLS HTTPS"]
-    C <-->|"外层 PQC mTLS<br/>CONNECT-IP / HTTP3 / QUIC / UDP<br/>完整 IPv4/TCP 包"| G
+    C("Client<br/>10.200.0.11"):::endpoint
+    G("Gateway<br/>验证 PQC mTLS · 解封装 IP<br/>按目的 IP 分流"):::tunnel
+    L3("L3 · 10.10.1.20<br/>TUN → 内核 IP 转发<br/>保留端到端 TCP/TLS"):::l3
+    L7("L7 · 10.10.1.21<br/>终止 TCP/TLS，读取 HTTP<br/>URL · Header · 正文"):::l7
+    S("Service<br/>独立网络空间<br/>Linux TCP + PQC mTLS"):::endpoint
+
+    C <-->|"外层 PQC mTLS<br/>CONNECT-IP / HTTP/3 / QUIC / UDP<br/>完整 IPv4/TCP 包"| G
     G <--> L3
     G <--> L7
-    L3 <-->|"veth：原始业务 TCP/TLS<br/>Client ↔ Service"| S
-    L7 <-->|"veth：新建 TCP/PQC mTLS<br/>Gateway ↔ Service"| S
+    L3 <-->|"veth · 原始业务 TCP/TLS<br/>Client ↔ Service"| S
+    L7 <-->|"veth · 新建 PQC mTLS HTTPS<br/>Gateway ↔ Service"| S
+
+    classDef endpoint fill:#EFF4FF,stroke:#2563EB,stroke-width:2px,color:#1E3A8A,rx:14,ry:14
+    classDef tunnel fill:#EAF1FF,stroke:#2563EB,stroke-width:2px,color:#1D4ED8,rx:14,ry:14
+    classDef l3 fill:#E8F6F3,stroke:#0D9488,stroke-width:2px,color:#115E59,rx:14,ry:14
+    classDef l7 fill:#FFF3E6,stroke:#D97706,stroke-width:2px,color:#92400E,rx:14,ry:14
+    linkStyle 0 stroke:#2563EB,stroke-width:2px
+    linkStyle 1,3 stroke:#0D9488,stroke-width:2px
+    linkStyle 2,4 stroke:#D97706,stroke-width:2px
 ```
 
 上图为 quiche-poc。两个目标共享一条 CONNECT-IP 隧道，分流规则在建连前固定。L3 分支的 TCP 握手、ACK、窗口与重传由 Client 和 Service 维护，Gateway 仅转发完整 IP 包；L7 分支则由 Gateway 维护内部 TCP 状态并解密业务 TLS。Client 及 L7 Gateway 使用 smoltcp，Service 使用独立网络空间中的 Linux TCP 栈。
