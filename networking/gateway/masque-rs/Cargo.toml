@@ -1,0 +1,11 @@
+[package]
+name = "masque-rs"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+anyhow = "1"
+boring = "=5.6.1"
+octets = "0.3"
+quiche = "=0.30.1"

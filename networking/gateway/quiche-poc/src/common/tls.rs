@@ -7,7 +7,12 @@ use boring::{
     x509::X509,
 };
 
-pub fn context(role: &str, server: bool, label: &'static str) -> Result<SslContextBuilder> {
+pub fn context(
+    role: &str,
+    server: bool,
+    label: &'static str,
+    peer_name: &'static str,
+) -> Result<SslContextBuilder> {
     let mut ctx = SslContextBuilder::new(SslMethod::tls())?;
     ctx.set_min_proto_version(Some(SslVersion::TLS1_3))?;
     ctx.set_max_proto_version(Some(SslVersion::TLS1_3))?;
@@ -37,11 +42,6 @@ pub fn context(role: &str, server: bool, label: &'static str) -> Result<SslConte
         SslVerifyMode::PEER | SslVerifyMode::FAIL_IF_NO_PEER_CERT
     } else {
         SslVerifyMode::PEER
-    };
-    let peer_name = if role == "SERVICE" {
-        settings::GATEWAY_NAME
-    } else {
-        settings::CLIENT_NAME
     };
     ctx.set_verify_callback(mode, move |valid, store| {
         valid
@@ -79,6 +79,7 @@ pub fn connect<S: Read + Write>(stream: S, role: &str, name: &str) -> Result<Ssl
         } else {
             "upstream gateway"
         },
+        settings::GATEWAY_NAME,
     )?
     .build();
     let mut ssl = Ssl::new(&ctx)?;
@@ -90,15 +91,20 @@ pub fn connect<S: Read + Write>(stream: S, role: &str, name: &str) -> Result<Ssl
         .map_err(|e| anyhow::anyhow!("TLS connect: {e}"))?;
     Ok(stream)
 }
-pub fn accept<S: Read + Write>(stream: S, role: &str) -> Result<SslStream<S>> {
+pub fn accept<S: Read + Write>(
+    stream: S,
+    role: &str,
+    peer_name: &'static str,
+) -> Result<SslStream<S>> {
     let ctx = context(
         role,
         true,
         if role == "SERVICE" {
-            "upstream service"
+            "service"
         } else {
             "inner gateway"
         },
+        peer_name,
     )?
     .build();
     let mut stream = SslStream::new(Ssl::new(&ctx)?, stream)?;

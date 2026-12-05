@@ -1,4 +1,0 @@
-basicConstraints=critical,CA:FALSE
-keyUsage=critical,digitalSignature
-extendedKeyUsage=clientAuth
-subjectAltName=DNS:client.demo.test

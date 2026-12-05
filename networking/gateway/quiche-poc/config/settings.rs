@@ -9,7 +9,22 @@ pub const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 pub const REQUEST: &[u8] = b"POST /poc?q=1 HTTP/1.1\r\nHost: examole.com\r\nX-Poc: inspect-me\r\nContent-Length: 8\r\nConnection: close\r\n\r\npqc-demo";
 pub const RESPONSE: &[u8] =
     b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello";
-pub const LOOPBACK: &str = "127.0.0.1:0";
-pub const AUTHORITY: &[u8] = b"examole.com:443";
+pub const TUN_NAME: &str = "poc-tun";
+pub const GATEWAY_LINK: &str = "poc-gw";
+pub const SERVICE_LINK: &str = "poc-service";
+pub const GATEWAY_LINK_IP: &str = "10.10.1.1/24";
+pub const SERVICE_LINK_IP: &str = "10.10.1.20/24";
+pub const SERVICE_ROUTE_GATEWAY: &str = "10.10.1.1";
+pub const BACKEND_PORT: u16 = 8443;
 pub const CLIENT_CID: [u8; 16] = [0x11; 16];
 pub const SERVER_CID: [u8; 16] = [0x22; 16];
+
+pub const CONNECT_IP_PATH: &str = "/.well-known/masque/ip/*/*/";
+pub const CLIENT_IP: std::net::Ipv4Addr = std::net::Ipv4Addr::new(10, 200, 0, 11);
+pub const DIRECT_IP: std::net::Ipv4Addr = std::net::Ipv4Addr::new(10, 10, 1, 20);
+pub const INSPECT_IP: std::net::Ipv4Addr = std::net::Ipv4Addr::new(10, 10, 1, 21);
+pub const TARGET_IPS: [std::net::Ipv4Addr; 2] = [DIRECT_IP, INSPECT_IP];
+pub const IP_MTU: usize = 1100;
+pub const HTTPS_PORT: u16 = 443;
+pub const CLIENT_PORT: u16 = 40000;
+pub const TCP_BUFFER: usize = 65536;

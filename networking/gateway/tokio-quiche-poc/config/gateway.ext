@@ -1,4 +1,0 @@
-basicConstraints=critical,CA:FALSE
-keyUsage=critical,digitalSignature
-extendedKeyUsage=serverAuth,clientAuth
-subjectAltName=DNS:gateway.demo.test,DNS:examole.com
