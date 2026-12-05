@@ -1,0 +1,13 @@
+[package]
+name = "tokio-quiche-pqc-poc"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+
+[dependencies]
+anyhow = "1"
+boring = "=5.6.1"
+bytes = "1"
+futures-util = "0.3"
+tokio = { version = "1", features = ["full"] }
+tokio-quiche = { version = "=0.23.0", default-features = false }
