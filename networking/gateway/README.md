@@ -1,3 +1,44 @@
+# 核心机制
+
+以 Firezone 的 WireGuard L3 路径为例，Gateway 先作为外层 UDP 的接收端，在用户态解密并检查内部 IP 包，再通过 Linux TUN 将其交回内核转发。下文 PoC 使用 QUIC / CONNECT-IP 承载隧道，其 L3 分支也采用“用户态解封装 → TUN → 内核转发”的方式。
+
+```text
+公网报文到达物理网卡
+    ↓
+Linux 内核处理外层 IP，查路由判断目标是否为本机
+    ├─ 非本机 → IP 转发路径（需开启 forwarding 且规则允许）
+    │              → 防火墙 / 必要的 NAT → 出口网卡
+    │
+    └─ 是本机（隧道报文走此分支）
+    ↓
+本地协议栈处理 UDP，按地址和端口匹配 UDP socket
+    ↓
+交给用户态 Gateway
+    ↓
+WireGuard 校验、解密，得到内部 IP 包
+    ↓
+Gateway 检查资源授权、协议/端口，必要时做地址转换
+    ↓
+写入 TUN fd
+    ↓
+Linux 将其视为从 tun-firezone 收到的 IP 包
+    ↓
+内核查路由，判断内部目标 IP 是否为本机地址
+    ├─ 是本机 → 本地协议栈 → 本地 socket
+    │
+    └─ 非本机 → IP 转发路径（需开启 forwarding 且规则允许）
+                    ↓
+               防火墙 / 必要的 NAT
+                    ↓
+               出口网卡 → Service
+```
+
+关键是区分两次内核处理：**外层包的目标是 Gateway 本机，走本地投递；解密后的内部包经 TUN 注入后，内核按内部目标 IP 再决定本地投递还是转发。** 目标为远端 Service 时走转发路径；目标为 Gateway 本机地址时走本地协议栈，仍需通过 Gateway 的授权检查和内核相关规则。内核不会自动解开 UDP 载荷并继续转发，读取 socket 后如何处理由 Gateway 决定。
+
+TUN 是 Linux 原生的虚拟三层网卡机制：用户态写 TUN fd，相当于向内核注入收到的 IP 包；用户态读 TUN fd，则取得内核从该网卡发出的 IP 包。回包经路由和反向 NAT（如有）进入 TUN，由 Gateway 读出、加密，再通过 UDP socket 发回 Client。
+
+此 L3 路径只终止外层加密隧道，业务 TCP/TLS 仍由 Client 与 Service 维护；解密 WireGuard 不等于解密内部 HTTPS。下文 PoC 的 L7 分支则另行终止业务 TCP/TLS。
+
 # 数据网关设计与 PQC PoC
 
 ## 1. 目标与范围
@@ -24,16 +65,16 @@ PoC 只处理固定目标和带 Content-Length 的 HTTP/1.1 测试请求。地�
 ```mermaid
 flowchart LR
     C("Client<br/>10.200.0.11"):::endpoint
-    G("Gateway<br/>验证 PQC mTLS · 解封装 IP<br/>按目的 IP 分流"):::tunnel
-    L3("L3 · 10.10.1.20<br/>TUN → 内核 IP 转发<br/>保留端到端 TCP/TLS"):::l3
-    L7("L7 · 10.10.1.21<br/>终止 TCP/TLS，读取 HTTP<br/>URL · Header · 正文"):::l7
-    S("Service<br/>独立网络空间<br/>Linux TCP + PQC mTLS"):::endpoint
+    G("Gateway<br/>Verify PQC mTLS · Decapsulate IP<br/>Route by destination IP"):::tunnel
+    L3("L3 · 10.10.1.20<br/>TUN → Kernel IP forwarding<br/>Preserve end-to-end TCP/TLS"):::l3
+    L7("L7 · 10.10.1.21<br/>Terminate TCP/TLS · Read HTTP<br/>URL · Headers · Body"):::l7
+    S("Service<br/>Separate network namespace<br/>Linux TCP + PQC mTLS"):::endpoint
 
-    C <-->|"外层 PQC mTLS<br/>CONNECT-IP / HTTP/3 / QUIC / UDP<br/>完整 IPv4/TCP 包"| G
+    C <-->|"Outer PQC mTLS<br/>CONNECT-IP / HTTP/3 / QUIC / UDP<br/>Complete IPv4/TCP packets"| G
     G <--> L3
     G <--> L7
-    L3 <-->|"veth · 原始业务 TCP/TLS<br/>Client ↔ Service"| S
-    L7 <-->|"veth · 新建 PQC mTLS HTTPS<br/>Gateway ↔ Service"| S
+    L3 <-->|"veth · Original application TCP/TLS<br/>Client ↔ Service"| S
+    L7 <-->|"veth · New PQC mTLS HTTPS connection<br/>Gateway ↔ Service"| S
 
     classDef endpoint fill:#EFF4FF,stroke:#2563EB,stroke-width:2px,color:#1E3A8A,rx:14,ry:14
     classDef tunnel fill:#EAF1FF,stroke:#2563EB,stroke-width:2px,color:#1D4ED8,rx:14,ry:14
@@ -68,13 +109,13 @@ CA 是证书签发与信任基础设施，不是常驻的第四个组件。`carg
 ### 2.2 先认证，再放行业务
 
 ```text
-创建 QUIC 服务端连接状态（quiche::accept）
-  → 收发握手报文，验证双方证书、身份及 ML-DSA 签名
-  → 外层 mTLS 握手完成（is_established）
-  → 接受授权的 CONNECT-IP
-  → 协商地址、路由，经 IP 数据报完成内层 TCP 握手
-  → L3：IP 包经 TUN / 内核路由到 service，client 与 service 完成业务 mTLS
-  → L7：gateway 终止内部 TCP/TLS、读取 HTTP，再新建到 service 的连接
+Create QUIC server connection state (quiche::accept)
+  → Exchange handshake packets; verify peer certificates, identities and ML-DSA signatures
+  → Complete outer mTLS handshake (is_established)
+  → Accept authorized CONNECT-IP
+  → Negotiate addresses and routes; complete inner TCP handshake over IP datagrams
+  → L3: Forward IP packets via TUN / kernel routing to Service; Client and Service complete application mTLS
+  → L7: Gateway terminates inner TCP/TLS, reads HTTP, then opens a new connection to Service
 ```
 
 `quiche::accept()` 本身只创建连接状态，不表示认证成功。服务端配置 `PEER | FAIL_IF_NO_PEER_CERT`，要求客户端证书并验证信任链；只有外层握手完成后，才创建 HTTP/3 连接并处理 CONNECT。PoC 不启用 0-RTT 或会话恢复。
