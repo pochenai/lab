@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1048" height="248" viewBox="0 0 1048 248" role="img" aria-labelledby="title">
+<title id="title">WireGuard 类型 3：Cookie Reply</title>
+<rect width="100%" height="100%" fill="white"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="black"/></marker></defs>
+<g font-family="sans-serif" font-size="16" fill="black" text-anchor="middle">
+<rect x="24" y="18" width="1000" height="84" fill="none" stroke="black" stroke-width="1.5"/>
+<text x="144.0" y="48.0" dominant-baseline="middle">IPv4 头</text>
+<text x="144.0" y="72.0" dominant-baseline="middle">198.51.100.20 → 192.0.2.10</text>
+<text x="144.0" y="126" font-size="14">20 B</text>
+<path d="M 264 18 V 102" stroke="black" stroke-width="1.5"/>
+<text x="339.0" y="48.0" dominant-baseline="middle">UDP 头</text>
+<text x="339.0" y="72.0" dominant-baseline="middle">51820 → 50000</text>
+<text x="339.0" y="126" font-size="14">8 B</text>
+<path d="M 414 18 V 102" stroke="black" stroke-width="1.5"/>
+<text x="499.0" y="48.0" dominant-baseline="middle">type=3</text>
+<text x="499.0" y="72.0" dominant-baseline="middle">receiver=17</text>
+<text x="499.0" y="126" font-size="14">8 B</text>
+<path d="M 584 18 V 102" stroke="black" stroke-width="1.5"/>
+<text x="674.0" y="60.0" dominant-baseline="middle">Nonce</text>
+<text x="674.0" y="126" font-size="14">24 B</text>
+<path d="M 764 18 V 102" stroke="black" stroke-width="1.5"/>
+<text x="894.0" y="60.0" dominant-baseline="middle">加密 Cookie + 认证标签</text>
+<text x="894.0" y="126" font-size="14">32 B</text>
+<path d="M 24 144 V 180 M 1024 144 V 180" fill="none" stroke="black" stroke-width="1.2"/>
+<path d="M 29 166 H 1019" fill="none" stroke="black" stroke-width="1.2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<text x="524.0" y="157">外层 IPv4 / UDP 封装</text>
+<path d="M 414 193 V 229 M 1024 193 V 229" fill="none" stroke="black" stroke-width="1.2"/>
+<path d="M 419 215 H 1019" fill="none" stroke="black" stroke-width="1.2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<text x="719.0" y="206">UDP payload：内层 WireGuard 报文</text>
+</g></svg>
